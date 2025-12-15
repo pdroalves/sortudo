@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Escolha o Jogo - Sortudo{% endblock %}
+
+{% block navigation %}{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center">
+    <div class="max-w-4xl w-full px-4">
+        <div class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">Bem-vindo ao Sortudo</h1>
+            <p class="text-xl text-gray-400">Escolha o jogo que deseja acompanhar</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+            <!-- Mega-Sena Card -->
+            <a href="/?game=megasena" class="glass-card rounded-3xl p-8 hover:scale-105 transition-transform cursor-pointer group border-2 border-transparent hover:border-megasena-500">
+                <div class="text-center">
+                    <div class="w-24 h-24 lottery-ball rounded-full flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                        <span class="font-bold text-white text-3xl">M</span>
+                    </div>
+                    <h2 class="text-3xl font-bold text-white mb-2">Mega-Sena</h2>
+                    <p class="text-gray-400 mb-6">Escolha 6 a 15 números de 01 a 60</p>
+                    <div class="space-y-3 text-left">
+                        <div class="flex items-center gap-3 text-gray-300">
+                            <svg class="w-5 h-5 text-megasena-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>Jogos às quartas e sábados</span>
+                        </div>
+                        <div class="flex items-center gap-3 text-gray-300">
+                            <svg class="w-5 h-5 text-megasena-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>Prêmios milionários</span>
+                        </div>
+                        <div class="flex items-center gap-3 text-gray-300">
+                            <svg class="w-5 h-5 text-megasena-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>6 números para ganhar a Megasena</span>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <span class="inline-block bg-megasena-600 text-white px-6 py-3 rounded-lg font-semibold group-hover:bg-megasena-500 transition-colors">
+                            Acessar Mega-Sena →
+                        </span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- LotoFácil Card -->
+            <a href="/?game=lotofacil" class="glass-card rounded-3xl p-8 hover:scale-105 transition-transform cursor-pointer group border-2 border-transparent hover:border-megasena-500">
+                <div class="text-center">
+                    <div class="w-24 h-24 lottery-ball rounded-full flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform bg-gradient-to-br from-blue-500 to-purple-600">
+                        <span class="font-bold text-white text-3xl">LF</span>
+                    </div>
+                    <h2 class="text-3xl font-bold text-white mb-2">LotoFácil</h2>
+                    <p class="text-gray-400 mb-6">Escolha 15 a 20 números de 01 a 25</p>
+                    <div class="space-y-3 text-left">
+                        <div class="flex items-center gap-3 text-gray-300">
+                            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>Jogos às segundas, quartas e sextas</span>
+                        </div>
+                        <div class="flex items-center gap-3 text-gray-300">
+                            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>Maior chance de ganhar</span>
+                        </div>
+                        <div class="flex items-center gap-3 text-gray-300">
+                            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>15 números para ganhar o prêmio principal</span>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <span class="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold group-hover:bg-blue-500 transition-colors">
+                            Acessar LotoFácil →
+                        </span>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

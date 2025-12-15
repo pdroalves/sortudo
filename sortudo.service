@@ -1,0 +1,41 @@
+[Unit]
+Description=Sortudo - Brazilian Lottery Monitoring Application
+Documentation=https://github.com/pedroalves/sortudo
+After=network.target
+
+[Service]
+Type=simple
+User=sortudo
+Group=sortudo
+WorkingDirectory=/opt/sortudo
+ExecStart=/opt/sortudo/sortudo
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sortudo
+
+# Environment
+Environment=DATABASE_URL=sqlite:/var/lib/sortudo/sortudo.db
+Environment=SERVER_HOST=0.0.0.0
+Environment=SERVER_PORT=3000
+Environment=RUST_LOG=info
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+
+# Allow write to data directory
+ReadWritePaths=/var/lib/sortudo
+
+[Install]
+WantedBy=multi-user.target
+

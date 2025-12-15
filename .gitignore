@@ -1,0 +1,135 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+Cargo.lock
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+/tmp/
+/logs/
+
+# IDE - VSCode
+.vscode/
+*.code-workspace
+
+# IDE - JetBrains
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# IDE - Vim
+*.swp
+*.swo
+*~
+.vim/
+
+# IDE - Emacs
+*~
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+
+# OS - macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# OS - Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# OS - Linux
+*~
+.directory
+.Trash-*
+
+# Snap build artifacts
+/snap/parts/
+/snap/prime/
+/snap/stage/
+*.snap
+
+# Tauri
+/src-tauri/target/
+/src-tauri/Cargo.lock
+
+# Build artifacts
+/dist/
+/build/
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+*.old
+
+# Coverage reports
+/coverage/
+*.gcda
+*.gcno
+*.gcov
+
+# Documentation builds
+/doc/
+/book/
+
+# Local test data
+/test-data/
+/test_images/
+
+# Node modules (if using npm for Tauri)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Python (if any scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+
+# Compiled binaries (keep source, ignore compiled)
+# Uncomment if you want to ignore release binaries
+# /target/release/sortudo
+
+# Local configuration overrides
+config.local.*
+*.local
+
+# Backup files
+*.orig

@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}Mega-Sena - Sortudo{% endblock %}
+
+{% block content %}
+<div class="space-y-6 -mt-4">
+    {% if is_loading %}
+    <!-- Loading State -->
+    <div class="glass-card rounded-2xl p-12 text-center">
+        <div class="w-20 h-20 mx-auto mb-6 bg-slate-700 rounded-full flex items-center justify-center animate-spin">
+            <svg class="w-10 h-10 text-megasena-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+        </div>
+        <h3 class="text-2xl font-semibold text-white mb-4">Sincronizando histórico de jogos...</h3>
+        <p class="text-gray-400 mb-6">Os resultados estão sendo baixados e processados. Isso pode levar alguns minutos na primeira execução.</p>
+        
+        <!-- Loading Progress Bar -->
+        <div class="max-w-md mx-auto">
+            <div class="w-full bg-slate-700 rounded-full h-3 overflow-hidden">
+                <div id="loading-progress" class="h-full bg-gradient-to-r from-megasena-500 to-megasena-400 rounded-full transition-all duration-500 ease-out" style="width: 0%">
+                    <div class="h-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer"></div>
+                </div>
+            </div>
+            <p id="loading-status" class="text-gray-500 text-sm mt-3">Iniciando sincronização...</p>
+        </div>
+        
+        <div class="mt-8 text-sm text-gray-500">
+            <p>Você pode continuar navegando enquanto os dados são carregados.</p>
+            <p class="mt-2">A página será atualizada automaticamente quando os dados estiverem prontos.</p>
+        </div>
+    </div>
+    
+    <script>
+        // Loading progress simulation and auto-refresh
+        let progress = 0;
+        const progressBar = document.getElementById('loading-progress');
+        const statusText = document.getElementById('loading-status');
+        
+        // Simulate progress (since we don't have real-time progress from backend)
+        const progressInterval = setInterval(() => {
+            if (progress < 90) {
+                progress += Math.random() * 5;
+                if (progress > 90) progress = 90;
+                if (progressBar) {
+                    progressBar.style.width = progress + '%';
+                }
+                if (statusText) {
+                    if (progress < 30) {
+                        statusText.textContent = 'Baixando dados históricos...';
+                    } else if (progress < 60) {
+                        statusText.textContent = 'Processando resultados...';
+                    } else if (progress < 90) {
+                        statusText.textContent = 'Finalizando sincronização...';
+                    }
+                }
+            }
+        }, 1000);
+        
+        // Check for data every 5 seconds
+        const checkInterval = setInterval(() => {
+            fetch(window.location.href)
+                .then(response => response.text())
+                .then(html => {
+                    // Check if the page now has data (look for lottery-ball class and no loading message)
+                    if (html.includes('lottery-ball') && !html.includes('Sincronizando histórico')) {
+                        clearInterval(checkInterval);
+                        clearInterval(progressInterval);
+                        // Reload the page to show the data
+                        window.location.reload();
+                    }
+                })
+                .catch(err => console.error('Error checking for data:', err));
+        }, 5000);
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            clearInterval(checkInterval);
+            clearInterval(progressInterval);
+        });
+    </script>
+    <style>
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .animate-shimmer {
+            animation: shimmer 2s infinite;
+        }
+    </style>
+    {% else if let Some(result) = latest_result %}
+    <!-- Latest Result - Main Focus -->
+    <div class="glass-card rounded-3xl p-8 md:p-12 prize-glow border border-megasena-500/20 mt-4">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
+            <div>
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-megasena-400 font-bold text-sm uppercase tracking-widest">Último Sorteio</span>
+                    {% if result.accumulated %}
+                    <span class="bg-golden-500/20 text-golden-400 px-3 py-1 rounded-full text-xs font-semibold border border-golden-500/30">
+                        ACUMULOU
+                    </span>
+                    {% endif %}
+                </div>
+                <h2 class="text-3xl md:text-4xl font-extrabold text-white">Concurso {{ result.contest_id }}</h2>
+                <p class="text-gray-400 mt-1">{{ result.draw_date }}</p>
+            </div>
+        </div>
+
+        <!-- Numbers Display - Larger and More Prominent -->
+        <div class="flex flex-wrap justify-center gap-3 md:gap-4 my-10">
+            {% for num in result.numbers %}
+            <div class="lottery-ball w-20 h-20 md:w-24 md:h-24 rounded-full flex items-center justify-center transform hover:scale-110 transition-transform shadow-lg">
+                <span class="font-mono font-bold text-3xl md:text-4xl text-white">
+{{ num }}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Prize Info - Cleaner Layout -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-10">
+            <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 rounded-xl p-6 text-center border border-slate-700/50">
+                <span class="text-gray-400 text-xs uppercase tracking-wider">Prêmio Sena</span>
+                <p class="text-2xl md:text-3xl font-bold text-megasena-400 mt-2">{{ result.prize_6_hits }}</p>
+                <p class="text-gray-500 text-xs mt-2">{{ result.winners_6_hits }} ganhador{% if result.winners_6_hits != 1 %}es{% endif %}</p>
+            </div>
+            <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 rounded-xl p-6 text-center border border-slate-700/50">
+                <span class="text-gray-400 text-xs uppercase tracking-wider">Próximo Prêmio</span>
+                <p class="text-2xl md:text-3xl font-bold text-golden-400 mt-2">{{ result.next_prize_estimate }}</p>
+                <p class="text-gray-500 text-xs mt-2">Estimado</p>
+            </div>
+            <div class="bg-gradient-to-br from-slate-800/80 to-slate-900/80 rounded-xl p-6 text-center border border-slate-700/50">
+                <span class="text-gray-400 text-xs uppercase tracking-wider">Próximo Sorteio</span>
+                <p class="text-2xl md:text-3xl font-bold text-white mt-2">{{ next_draw_date }}</p>
+                {% if days_until_draw == 0 %}
+                <p class="text-megasena-400 text-sm mt-2 font-bold">HOJE!</p>
+                {% else if days_until_draw == 1 %}
+                <p class="text-gray-400 text-sm mt-2">Amanhã</p>
+                {% else %}
+                <p class="text-gray-400 text-sm mt-2">Em {{ days_until_draw }} dias</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Next Draw Countdown - Simplified -->
+    {% if days_until_draw > 0 %}
+    <div class="glass-card rounded-2xl p-6 text-center">
+        <p class="text-gray-400 text-sm mb-2">Próximo sorteio em</p>
+        <div class="flex items-center justify-center gap-2">
+            <span class="text-4xl font-bold text-megasena-400">{{ days_until_draw }}</span>
+            <span class="text-gray-400 text-lg">dia{% if days_until_draw != 1 %}s{% endif %}</span>
+        </div>
+        <p class="text-gray-500 text-sm mt-2">{{ next_draw_date }}</p>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <!-- No Data State -->
+    <div class="glass-card rounded-2xl p-12 text-center">
+        <div class="w-20 h-20 mx-auto mb-6 bg-slate-700 rounded-full flex items-center justify-center">
+            <svg class="w-10 h-10 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+            </svg>
+        </div>
+        <h3 class="text-xl font-semibold text-white mb-2">Nenhum resultado encontrado</h3>
+        <p class="text-gray-400">Aguarde a sincronização dos dados.</p>
+    </div>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,656 @@
+{% extends "base.html" %}
+
+{% block title %}Conferir Bilhete - Mega-Sena{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div class="text-center">
+        <h1 class="text-3xl font-bold text-white">Conferir Bilhete</h1>
+        <p class="text-gray-400 mt-2">Envie uma foto do seu bilhete ou digite os números manualmente</p>
+    </div>
+
+    <!-- Mode Toggle -->
+    <div class="glass-card rounded-2xl p-6 max-w-2xl mx-auto mb-6">
+        <div class="flex gap-4 justify-center">
+            <button type="button" id="mode-ocr" class="mode-btn px-6 py-3 rounded-lg font-semibold transition-colors bg-slate-700 text-gray-300 hover:bg-slate-600">
+                📷 Enviar Foto
+            </button>
+            <button type="button" id="mode-manual" class="mode-btn px-6 py-3 rounded-lg font-semibold transition-colors bg-megasena-600 text-white">
+                ✏️ Digitar Números
+            </button>
+        </div>
+    </div>
+
+    <!-- OCR Upload Form -->
+    <div class="glass-card rounded-2xl p-8 max-w-2xl mx-auto hidden" id="ocr-form">
+        <form action="/ticket/check?game={{ game_type }}" method="post" enctype="multipart/form-data" class="space-y-6" id="ocr-form-element">
+            <input type="hidden" name="game_type" value="{{ game_type }}">
+            <!-- File Upload -->
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">Foto do Bilhete</label>
+                <div class="border-2 border-dashed border-slate-600 rounded-xl p-8 text-center hover:border-megasena-500 transition-colors cursor-pointer" id="dropzone">
+                    <input type="file" name="ticket_image" accept="image/*" class="hidden" id="file-input" required>
+                    <svg class="w-12 h-12 mx-auto text-gray-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <p class="text-gray-400 mb-2">Clique para selecionar ou arraste uma imagem</p>
+                    <p class="text-gray-500 text-sm">PNG, JPG ou JPEG ate 10MB</p>
+                    <p class="text-megasena-400 text-sm mt-2 hidden" id="file-name"></p>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="w-full bg-megasena-600 hover:bg-megasena-500 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                Conferir Bilhete
+            </button>
+        </form>
+    </div>
+
+    <!-- Manual Entry Form -->
+    <div class="glass-card rounded-2xl p-8 max-w-2xl mx-auto" id="manual-form">
+        <form action="/ticket/check-manual?game={{ game_type }}" method="post" class="space-y-6">
+            <!-- Contest Selection -->
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">Número do Concurso</label>
+                <input 
+                    type="number" 
+                    name="contest_id" 
+                    {% if let Some(latest) = latest_contest %}value="{{ latest }}"{% endif %}
+                    placeholder="Digite o número do concurso (ou futuro)"
+                    class="w-full bg-slate-800/50 border border-slate-600 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-megasena-500 focus:ring-1 focus:ring-megasena-500"
+                    required
+                >
+                {% if let Some(latest) = latest_contest %}
+                <p class="text-gray-500 text-sm mt-1">Último concurso disponível: {{ latest }}. Você pode digitar um número maior para um concurso futuro.</p>
+                {% endif %}
+            </div>
+
+            <!-- Hidden game_type field -->
+            <input type="hidden" name="game_type" value="{{ game_type }}">
+
+            <!-- Number Selection Grid -->
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2">
+                    Números do Jogo ({{ min_ticket_numbers }} a {{ max_ticket_numbers }} números)
+                    <span id="selected-count" class="text-megasena-400 ml-2">(0 selecionados)</span>
+                </label>
+                <div class="space-y-3">
+                    <div id="number-grid" class="grid grid-cols-10 md:grid-cols-12 gap-2 p-4 bg-slate-800/30 rounded-lg border border-slate-700">
+                        <!-- Number buttons will be generated by JavaScript -->
+                    </div>
+                    <div id="selected-numbers-display" class="flex flex-wrap gap-2 min-h-[3rem] p-3 bg-slate-800/50 rounded-lg border border-slate-700">
+                        <p class="text-gray-500 text-sm w-full" id="no-selection-message">Nenhum número selecionado. Clique nos números acima para selecionar.</p>
+                    </div>
+                </div>
+                <p class="text-gray-500 text-sm mt-2">Clique nos números de {% if min_number < 10 %}0{{ min_number }}{% else %}{{ min_number }}{% endif %} a {% if max_number < 10 %}0{{ max_number }}{% else %}{{ max_number }}{% endif %} para selecionar</p>
+                <input type="hidden" name="numbers" id="numbers-input" value="">
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="w-full bg-megasena-600 hover:bg-megasena-500 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                Conferir Numeros
+            </button>
+        </form>
+    </div>
+
+    {% if let Some(error) = error %}
+    <!-- Error Message -->
+    <div class="glass-card rounded-2xl p-6 max-w-2xl mx-auto border border-red-500/30 bg-red-500/10">
+        <div class="flex items-start gap-4">
+            <div class="w-10 h-10 bg-red-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div>
+                <h3 class="text-lg font-semibold text-red-400">Erro ao processar</h3>
+                <p class="text-gray-300 mt-1">{{ error }}</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if let Some(result) = check_result %}
+    <!-- Results Display -->
+    <div class="glass-card rounded-2xl p-8 max-w-2xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="text-2xl font-bold text-white mb-2">Resultado da Conferencia</h2>
+            <p class="text-gray-400">Concurso {{ result.contest_id }} - {{ result.draw_date }}</p>
+        </div>
+
+        <!-- Match Count -->
+        <div class="text-center mb-8">
+            {% if game_type == "megasena" %}
+                {% if result.match_count == 6 %}
+                <div class="inline-block px-8 py-4 bg-gradient-to-r from-golden-500 to-golden-600 rounded-2xl mb-4 prize-glow">
+                    <span class="text-4xl font-bold text-white">SENA!</span>
+                </div>
+                <p class="text-golden-400 text-xl font-semibold">Parabéns! Você acertou todos os 6 números!</p>
+                {% else if result.match_count >= 4 %}
+                <div class="inline-block px-8 py-4 bg-megasena-600 rounded-2xl mb-4">
+                    <span class="text-4xl font-bold text-white">{{ result.match_count }} acertos!</span>
+                </div>
+                <p class="text-megasena-400 text-xl font-semibold">
+                    {% if result.match_count == 5 %}Quina! Você ganhou!{% else %}Quadra! Você ganhou!{% endif %}
+                </p>
+                {% else %}
+                <div class="inline-block px-8 py-4 bg-slate-700 rounded-2xl mb-4">
+                    <span class="text-4xl font-bold text-white">{{ result.match_count }} acerto{% if result.match_count != 1 %}s{% endif %}</span>
+                </div>
+                <p class="text-gray-400 text-lg">Nao foi dessa vez. Boa sorte no proximo!</p>
+                {% endif %}
+            {% else %}
+                {% if result.match_count == 15 %}
+                <div class="inline-block px-8 py-4 bg-gradient-to-r from-golden-500 to-golden-600 rounded-2xl mb-4 prize-glow">
+                    <span class="text-4xl font-bold text-white">15 ACERTOS!</span>
+                </div>
+                <p class="text-golden-400 text-xl font-semibold">Parabéns! Você acertou todos os 15 números!</p>
+                {% else if result.match_count >= 11 %}
+                <div class="inline-block px-8 py-4 bg-megasena-600 rounded-2xl mb-4">
+                    <span class="text-4xl font-bold text-white">{{ result.match_count }} acertos!</span>
+                </div>
+                <p class="text-megasena-400 text-xl font-semibold">Você ganhou um prêmio!</p>
+                {% else %}
+                <div class="inline-block px-8 py-4 bg-slate-700 rounded-2xl mb-4">
+                    <span class="text-4xl font-bold text-white">{{ result.match_count }} acerto{% if result.match_count != 1 %}s{% endif %}</span>
+                </div>
+                <p class="text-gray-400 text-lg">Nao foi dessa vez. Boa sorte no proximo!</p>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- Winning Numbers -->
+        <div class="mb-8">
+            <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 text-center">Números Sorteados</h3>
+            <div class="flex flex-wrap justify-center gap-3">
+                {% for item in result.winning_numbers_display %}
+                <div class="lottery-ball{% if item.matched %}-matched{% endif %} w-14 h-14 rounded-full flex items-center justify-center">
+                    <span class="font-mono font-bold text-xl text-white">
+{{ item.number }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Your Numbers -->
+        <div class="mb-8">
+            <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 text-center">Seus Números (lidos do bilhete)</h3>
+            <div class="flex flex-wrap justify-center gap-3">
+                {% for item in result.ticket_numbers_display %}
+                <div class="{% if item.matched %}lottery-ball-matched{% else %}lottery-ball-missed{% endif %} w-14 h-14 rounded-full flex items-center justify-center">
+                    <span class="font-mono font-bold text-xl text-white">
+{{ item.number }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex justify-center gap-8 text-sm">
+            <div class="flex items-center gap-2">
+                <div class="lottery-ball-matched w-6 h-6 rounded-full"></div>
+                <span class="text-gray-400">Acertou</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="lottery-ball-missed w-6 h-6 rounded-full"></div>
+                <span class="text-gray-400">Não acertou</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Saved Tickets History -->
+    <div class="glass-card rounded-2xl p-8 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h3 class="text-2xl font-bold text-white mb-2">Meus Jogos Salvos</h3>
+                <p class="text-gray-400">Histórico dos seus jogos salvos no navegador</p>
+            </div>
+            <button id="clear-all-tickets" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-sm font-medium transition-colors">
+                Limpar Tudo
+            </button>
+        </div>
+        <div id="saved-tickets-list" class="space-y-4">
+            <!-- Saved tickets will be loaded here -->
+        </div>
+        <div id="no-tickets-message" class="text-center py-12 hidden">
+            <svg class="w-16 h-16 mx-auto text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+            <h4 class="text-xl font-semibold text-white mb-2">Nenhum jogo salvo ainda</h4>
+            <p class="text-gray-400">Seus jogos salvos aparecerão aqui</p>
+        </div>
+    </div>
+
+    <!-- Tips -->
+    <div class="glass-card rounded-2xl p-6 max-w-2xl mx-auto">
+        <h3 class="text-lg font-semibold text-white mb-4">Dicas para melhor leitura</h3>
+        <ul class="space-y-2 text-gray-400">
+            <li class="flex items-start gap-2">
+                <svg class="w-5 h-5 text-megasena-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+                Tire a foto em ambiente bem iluminado
+            </li>
+            <li class="flex items-start gap-2">
+                <svg class="w-5 h-5 text-megasena-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+                Mantenha o bilhete reto e sem dobras
+            </li>
+            <li class="flex items-start gap-2">
+                <svg class="w-5 h-5 text-megasena-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+                Foque nos numeros do jogo, evitando outras informacoes
+            </li>
+            <li class="flex items-start gap-2">
+                <svg class="w-5 h-5 text-megasena-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+                Seus jogos são salvos automaticamente no navegador
+            </li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    // Mode toggle
+    const ocrForm = document.getElementById('ocr-form');
+    const manualForm = document.getElementById('manual-form');
+    const modeOcr = document.getElementById('mode-ocr');
+    const modeManual = document.getElementById('mode-manual');
+    let currentMode = 'manual';
+
+    modeOcr.addEventListener('click', () => {
+        currentMode = 'ocr';
+        ocrForm.classList.remove('hidden');
+        manualForm.classList.add('hidden');
+        modeOcr.classList.remove('bg-slate-700', 'text-gray-300');
+        modeOcr.classList.add('bg-megasena-600', 'text-white');
+        modeManual.classList.remove('bg-megasena-600', 'text-white');
+        modeManual.classList.add('bg-slate-700', 'text-gray-300');
+        // Make file input required when switching to OCR mode
+        if (fileInput) {
+            fileInput.required = true;
+        }
+    });
+
+    modeManual.addEventListener('click', () => {
+        currentMode = 'manual';
+        ocrForm.classList.add('hidden');
+        manualForm.classList.remove('hidden');
+        modeManual.classList.remove('bg-slate-700', 'text-gray-300');
+        modeManual.classList.add('bg-megasena-600', 'text-white');
+        modeOcr.classList.remove('bg-megasena-600', 'text-white');
+        modeOcr.classList.add('bg-slate-700', 'text-gray-300');
+        // Remove required from file input when switching to manual mode
+        if (fileInput) {
+            fileInput.required = false;
+        }
+        initializeNumberGrid();
+    });
+
+    // Initialize on page load - set manual mode as default
+    if (ocrForm && manualForm && modeOcr && modeManual) {
+        ocrForm.classList.add('hidden');
+        manualForm.classList.remove('hidden');
+        modeManual.classList.remove('bg-slate-700', 'text-gray-300');
+        modeManual.classList.add('bg-megasena-600', 'text-white');
+        modeOcr.classList.remove('bg-megasena-600', 'text-white');
+        modeOcr.classList.add('bg-slate-700', 'text-gray-300');
+        if (fileInput) {
+            fileInput.required = false;
+        }
+        initializeNumberGrid();
+    }
+
+    // OCR file upload
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const fileName = document.getElementById('file-name');
+
+    if (dropzone) {
+        dropzone.addEventListener('click', () => fileInput.click());
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-megasena-500');
+        });
+
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-megasena-500');
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-megasena-500');
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                showFileName(e.dataTransfer.files[0].name);
+            }
+        });
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length) {
+                showFileName(fileInput.files[0].name);
+            }
+        });
+    }
+
+    function showFileName(name) {
+        if (fileName) {
+            fileName.textContent = name;
+            fileName.classList.remove('hidden');
+        }
+    }
+
+    // Number selection grid - use dynamic values from template
+    const minNumber = {{ min_number }};
+    const maxNumber = {{ max_number }};
+    const minTicketNumbers = {{ min_ticket_numbers }};
+    const maxTicketNumbers = {{ max_ticket_numbers }};
+    let selectedNumbers = new Set();
+
+    function initializeNumberGrid() {
+        const grid = document.getElementById('number-grid');
+        if (!grid) return;
+
+        grid.innerHTML = '';
+        
+        // Create buttons for all numbers
+        for (let num = minNumber; num <= maxNumber; num++) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'lottery-ball w-12 h-12 rounded-full flex items-center justify-center font-mono font-bold text-white transition-all hover:scale-110 cursor-pointer';
+            button.textContent = String(num).padStart(2, '0');
+            button.dataset.number = num;
+            
+            button.addEventListener('click', () => toggleNumber(num, button));
+            
+            grid.appendChild(button);
+        }
+        
+        updateSelectedDisplay();
+    }
+
+    function toggleNumber(num, button) {
+        if (selectedNumbers.has(num)) {
+            // Deselect
+            selectedNumbers.delete(num);
+            button.classList.remove('lottery-ball-matched');
+            button.classList.add('lottery-ball');
+        } else {
+            // Check if we can add more
+            if (selectedNumbers.size >= maxTicketNumbers) {
+                alert(`Você pode selecionar no máximo ${maxTicketNumbers} números.`);
+                return;
+            }
+            // Select
+            selectedNumbers.add(num);
+            button.classList.remove('lottery-ball');
+            button.classList.add('lottery-ball-matched');
+        }
+        
+        updateSelectedDisplay();
+    }
+
+    function updateSelectedDisplay() {
+        const countDisplay = document.getElementById('selected-count');
+        const displayContainer = document.getElementById('selected-numbers-display');
+        const noSelectionMsg = document.getElementById('no-selection-message');
+        const numbersInput = document.getElementById('numbers-input');
+        
+        const sortedNumbers = Array.from(selectedNumbers).sort((a, b) => a - b);
+        
+        // Update count
+        if (countDisplay) {
+            countDisplay.textContent = `(${selectedNumbers.size} selecionado${selectedNumbers.size !== 1 ? 's' : ''})`;
+            
+            // Update color based on count validity
+            if (selectedNumbers.size < minTicketNumbers) {
+                countDisplay.classList.add('text-yellow-400');
+                countDisplay.classList.remove('text-megasena-400');
+            } else if (selectedNumbers.size > maxTicketNumbers) {
+                countDisplay.classList.add('text-red-400');
+                countDisplay.classList.remove('text-megasena-400');
+            } else {
+                countDisplay.classList.add('text-megasena-400');
+                countDisplay.classList.remove('text-yellow-400', 'text-red-400');
+            }
+        }
+        
+        // Update hidden input for form submission
+        if (numbersInput) {
+            numbersInput.value = sortedNumbers.map(n => String(n)).join(',');
+        }
+        
+        // Update display
+        if (displayContainer && noSelectionMsg) {
+            if (sortedNumbers.length === 0) {
+                noSelectionMsg.classList.remove('hidden');
+                displayContainer.innerHTML = '<p class="text-gray-500 text-sm w-full" id="no-selection-message">Nenhum número selecionado. Clique nos números acima para selecionar.</p>';
+            } else {
+                noSelectionMsg.classList.add('hidden');
+                displayContainer.innerHTML = sortedNumbers.map(num => `
+                    <span class="lottery-ball-matched w-10 h-10 rounded-full flex items-center justify-center text-sm font-mono font-bold text-white">
+                        ${String(num).padStart(2, '0')}
+                    </span>
+                `).join('');
+            }
+        }
+    }
+
+    // Form validation and save to localStorage
+    const manualFormElement = document.querySelector('#manual-form form');
+    if (manualFormElement) {
+        manualFormElement.addEventListener('submit', (e) => {
+            const contestInput = manualFormElement.querySelector('input[name="contest_id"]');
+            const numbers = Array.from(selectedNumbers).sort((a, b) => a - b);
+
+            // Check minimum count
+            if (numbers.length < minTicketNumbers) {
+                e.preventDefault();
+                alert(`Por favor, selecione pelo menos ${minTicketNumbers} números.`);
+                return;
+            }
+
+            // Check maximum count
+            if (numbers.length > maxTicketNumbers) {
+                e.preventDefault();
+                alert(`Por favor, selecione no máximo ${maxTicketNumbers} números.`);
+                return;
+            }
+
+            // Save to localStorage before submitting
+            if (contestInput) {
+                const ticketData = {
+                    id: Date.now(),
+                    gameType: '{{ game_type }}',
+                    contestId: parseInt(contestInput.value),
+                    numbers: numbers.sort((a, b) => a - b),
+                    date: new Date().toISOString(),
+                    numberCount: numbers.length
+                };
+                saveTicketToStorage(ticketData);
+            }
+        });
+    }
+
+    // localStorage functions
+    function getStorageKey() {
+        return `lottery_tickets_${'{{ game_type }}'}`;
+    }
+
+    function getSavedTickets() {
+        const key = getStorageKey();
+        const saved = localStorage.getItem(key);
+        return saved ? JSON.parse(saved) : [];
+    }
+
+    function saveTicketToStorage(ticket) {
+        const tickets = getSavedTickets();
+        tickets.unshift(ticket); // Add to beginning
+        // Keep only last 50 tickets
+        if (tickets.length > 50) {
+            tickets.splice(50);
+        }
+        const key = getStorageKey();
+        localStorage.setItem(key, JSON.stringify(tickets));
+        loadSavedTickets();
+    }
+
+    function deleteTicketFromStorage(ticketId) {
+        const tickets = getSavedTickets();
+        const filtered = tickets.filter(t => t.id !== ticketId);
+        const key = getStorageKey();
+        localStorage.setItem(key, JSON.stringify(filtered));
+        loadSavedTickets();
+    }
+
+    function clearAllTickets() {
+        if (confirm('Tem certeza que deseja limpar todos os jogos salvos?')) {
+            const key = getStorageKey();
+            localStorage.removeItem(key);
+            loadSavedTickets();
+        }
+    }
+
+    function loadTicketIntoForm(ticket) {
+        const form = document.querySelector('#manual-form form');
+        if (!form) return;
+
+        // Set contest ID
+        const contestInput = form.querySelector('input[name="contest_id"]');
+        if (contestInput) {
+            contestInput.value = ticket.contestId;
+        }
+
+        // Clear and set selected numbers
+        selectedNumbers.clear();
+        ticket.numbers.forEach(num => selectedNumbers.add(num));
+        
+        // Update grid buttons to reflect selection
+        const grid = document.getElementById('number-grid');
+        if (grid) {
+            grid.querySelectorAll('button').forEach(button => {
+                const num = parseInt(button.dataset.number);
+                if (selectedNumbers.has(num)) {
+                    button.classList.remove('lottery-ball');
+                    button.classList.add('lottery-ball-matched');
+                } else {
+                    button.classList.remove('lottery-ball-matched');
+                    button.classList.add('lottery-ball');
+                }
+            });
+        }
+        
+        updateSelectedDisplay();
+
+        // Switch to manual mode
+        if (modeManual) {
+            modeManual.click();
+        }
+
+        // Scroll to form
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function formatDate(dateString) {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function loadSavedTickets() {
+        const tickets = getSavedTickets();
+        const container = document.getElementById('saved-tickets-list');
+        const noTicketsMsg = document.getElementById('no-tickets-message');
+
+        if (!container || !noTicketsMsg) return;
+
+        if (tickets.length === 0) {
+            container.innerHTML = '';
+            noTicketsMsg.classList.remove('hidden');
+            return;
+        }
+
+        noTicketsMsg.classList.add('hidden');
+        container.innerHTML = tickets.map(ticket => `
+            <div class="glass-card rounded-xl p-6 border border-slate-700/50 hover:border-megasena-500/50 transition-colors">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-3 mb-3">
+                            <span class="text-lg font-bold text-white">Concurso ${ticket.contestId}</span>
+                            <span class="px-2 py-1 bg-slate-700/50 text-gray-300 rounded text-xs">
+                                ${ticket.gameType === 'megasena' ? 'Mega-Sena' : 'LotoFácil'}
+                            </span>
+                            <span class="px-2 py-1 bg-megasena-600/20 text-megasena-400 rounded text-xs font-semibold">
+                                ${ticket.numberCount} número${ticket.numberCount !== 1 ? 's' : ''}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            ${ticket.numbers.map(num => `
+                                <span class="lottery-ball w-10 h-10 rounded-full flex items-center justify-center text-sm font-mono font-bold text-white">
+                                    ${String(num).padStart(2, '0')}
+                                </span>
+                            `).join('')}
+                        </div>
+                        <p class="text-gray-500 text-sm">Salvo em ${formatDate(ticket.date)}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="loadTicket(${ticket.id})" class="px-4 py-2 bg-megasena-600 hover:bg-megasena-500 text-white rounded-lg text-sm font-medium transition-colors">
+                            Carregar
+                        </button>
+                        <button onclick="deleteTicket(${ticket.id})" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-sm font-medium transition-colors">
+                            Excluir
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // Global functions for onclick handlers
+    window.loadTicket = function(ticketId) {
+        const tickets = getSavedTickets();
+        const ticket = tickets.find(t => t.id === ticketId);
+        if (ticket) {
+            loadTicketIntoForm(ticket);
+        }
+    };
+
+    window.deleteTicket = function(ticketId) {
+        if (confirm('Tem certeza que deseja excluir este jogo?')) {
+            deleteTicketFromStorage(ticketId);
+        }
+    };
+
+    // Clear all button
+    const clearAllBtn = document.getElementById('clear-all-tickets');
+    if (clearAllBtn) {
+        clearAllBtn.addEventListener('click', clearAllTickets);
+    }
+
+    // Load saved tickets on page load
+    loadSavedTickets();
+</script>
+{% endblock %}
+

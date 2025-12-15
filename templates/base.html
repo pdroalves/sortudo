@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sortudo{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        megasena: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            300: '#86efac',
+                            400: '#4ade80',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        },
+                        golden: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            min-height: 100vh;
+        }
+        .lottery-ball {
+            background: linear-gradient(145deg, #22c55e, #15803d);
+            box-shadow: 
+                inset -3px -3px 8px rgba(0,0,0,0.3),
+                inset 3px 3px 8px rgba(255,255,255,0.2),
+                0 4px 12px rgba(0,0,0,0.4);
+        }
+        .lottery-ball-matched {
+            background: linear-gradient(145deg, #fbbf24, #d97706);
+        }
+        .lottery-ball-missed {
+            background: linear-gradient(145deg, #64748b, #475569);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .countdown-segment {
+            background: linear-gradient(180deg, rgba(34,197,94,0.2) 0%, rgba(21,128,61,0.1) 100%);
+            border: 1px solid rgba(34,197,94,0.3);
+        }
+        .nav-link {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #22c55e, #4ade80);
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover::after,
+        .nav-link.active::after {
+            width: 100%;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(34,197,94,0.4); }
+            50% { box-shadow: 0 0 40px rgba(34,197,94,0.6); }
+        }
+        .prize-glow {
+            animation: pulse-glow 2s infinite;
+        }
+        .stat-bar {
+            background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
+            border-radius: 4px;
+            transition: width 0.5s ease-out;
+        }
+    </style>
+</head>
+<body class="font-sans text-gray-100 antialiased">
+    <!-- Navigation -->
+    {% block navigation %}
+    <nav class="glass-card sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-2">
+                    <div class="w-10 h-10 lottery-ball rounded-full flex items-center justify-center">
+                        <span class="font-bold text-white text-sm">M</span>
+                    </div>
+                    <span class="text-xl font-bold bg-gradient-to-r from-megasena-400 to-megasena-300 bg-clip-text text-transparent">
+                        Sortudo
+                    </span>
+                </div>
+                <div class="flex items-center gap-8">
+                    <a href="/" class="nav-link text-gray-300 hover:text-white transition-colors">Inicio</a>
+                    <a href="/history" id="nav-history" class="nav-link text-gray-300 hover:text-white transition-colors">Histórico</a>
+                    <a href="/stats" id="nav-stats" class="nav-link text-gray-300 hover:text-white transition-colors">Estatísticas</a>
+                    <a href="/ticket" id="nav-ticket" class="nav-link text-gray-300 hover:text-white transition-colors">Conferir Bilhete</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    {% endblock %}
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="glass-card mt-auto py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-gray-500 text-sm space-y-2">
+            <p>Dados obtidos da Caixa Econômica Federal. Apenas para fins informativos.</p>
+            <p class="text-gray-600">
+                Sortudo v0.1.0 - Desenvolvido por <a href="https://github.com/pdroalves" target="_blank" rel="noopener noreferrer" class="text-megasena-400 font-semibold hover:text-megasena-300 transition-colors underline">Pedro Alves</a>
+            </p>
+        </div>
+    </footer>
+    <script>
+        // Update navigation links with current game
+        const currentGame = new URLSearchParams(window.location.search).get('game');
+        if (currentGame) {
+            const navHistory = document.getElementById('nav-history');
+            const navStats = document.getElementById('nav-stats');
+            const navTicket = document.getElementById('nav-ticket');
+            
+            if (navHistory) navHistory.href = '/history?game=' + currentGame;
+            if (navStats) navStats.href = '/stats?game=' + currentGame;
+            if (navTicket) navTicket.href = '/ticket?game=' + currentGame;
+        }
+    </script>
+</body>
+</html>
+

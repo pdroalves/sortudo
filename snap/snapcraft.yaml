@@ -1,0 +1,108 @@
+name: sortudo
+base: core22
+version: '0.1.0'
+summary: Sortudo - Brazilian Lottery Monitoring Application
+description: |
+  Sortudo is a desktop application for monitoring Brazilian lottery results (Mega-Sena and LotoFácil).
+  Features include:
+  - Real-time lottery results
+  - Historical data browsing
+  - Statistics analysis
+  - Ticket verification with OCR
+  - Browser-based data persistence
+  
+  Developed by Pedro Alves.
+
+grade: stable
+confinement: strict
+
+apps:
+  sortudo:
+    command: sortudo
+    plugs:
+      - network
+      - network-bind
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+      - opengl
+      - audio-playback
+    environment:
+      RUST_LOG: info
+      DATABASE_URL: "$SNAP_USER_DATA/sortudo.db"
+      SERVER_HOST: "127.0.0.1"
+      SERVER_PORT: "3000"
+
+parts:
+  sortudo-service:
+    plugin: rust
+    source: .
+    build-packages:
+      - build-essential
+      - pkg-config
+      - libssl-dev
+      - tesseract-ocr
+      - tesseract-ocr-por
+      - libtesseract-dev
+      - libleptonica-dev
+    stage-packages:
+      - libssl3
+      - ca-certificates
+      - tesseract-ocr
+      - tesseract-ocr-por
+      - libtesseract4
+      - libleptonica1
+    override-build: |
+      cargo build --release --bin sortudo
+      install -D -m 755 target/release/sortudo $SNAPCRAFT_PART_INSTALL/bin/sortudo
+
+  tauri-app:
+    plugin: nil
+    after: [sortudo-service]
+    build-packages:
+      - build-essential
+      - pkg-config
+      - libssl-dev
+      - libgtk-3-dev
+      - libwebkit2gtk-4.1-dev
+      - libayatana-appindicator3-dev
+      - librsvg2-dev
+    stage-packages:
+      - libssl3
+      - ca-certificates
+      - libgtk-3-0
+      - libwebkit2gtk-4.1-0
+      - libayatana-appindicator3-1
+      - librsvg2-2
+    override-build: |
+      cd src-tauri
+      cargo build --release
+      install -D -m 755 target/release/sortudo $SNAPCRAFT_PART_INSTALL/bin/sortudo
+      # Copy icons if they exist
+      if [ -d icons ]; then
+        cp -r icons $SNAPCRAFT_PART_INSTALL/
+      fi
+
+slots:
+  sortudo-service:
+    bind: sortudo-service
+
+plugs:
+  network:
+    interface: network
+  network-bind:
+    interface: network-bind
+  desktop:
+    interface: desktop
+  desktop-legacy:
+    interface: desktop-legacy
+  wayland:
+    interface: wayland
+  x11:
+    interface: x11
+  opengl:
+    interface: opengl
+  audio-playback:
+    interface: pulseaudio
+

@@ -1,0 +1,24 @@
+{% if let Some(result) = result %}
+<div class="p-4">
+    <h3 class="text-lg font-bold text-white mb-2">Concurso {{ result.contest_id }}</h3>
+    <p class="text-gray-400 text-sm mb-4">{{ result.draw_date }}</p>
+    
+    <div class="flex flex-wrap gap-2 mb-4">
+        {% for num in result.numbers %}
+        <span class="lottery-ball w-10 h-10 rounded-full flex items-center justify-center text-sm font-mono font-bold text-white">
+{{ num }}
+        </span>
+        {% endfor %}
+    </div>
+    
+    <div class="text-sm">
+        <p class="text-gray-400">Premio: <span class="text-megasena-400 font-semibold">{{ result.prize_6_hits }}</span></p>
+        <p class="text-gray-400">Ganhadores: <span class="text-white font-semibold">{{ result.winners_6_hits }}</span></p>
+    </div>
+</div>
+{% else %}
+<div class="p-4 text-center text-gray-400">
+    Concurso nao encontrado
+</div>
+{% endif %}
+
