@@ -1,8 +1,8 @@
 use axum::{
-    extract::{Form, Multipart, Path, Query, State},
+    extract::{Form, Json, Multipart, Path, Query, State},
     response::{Html, IntoResponse},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use crate::db::{GameType, Repository};
@@ -58,8 +58,8 @@ pub async fn index(
         true // No data means loading
     };
     
-    let next_draw = get_next_draw_date();
-    let days_until = days_until_draw();
+    let next_draw = get_next_draw_date(game_type);
+    let days_until = days_until_draw(game_type);
 
     let template = IndexTemplate {
         game_type: game_type.as_str().to_string(),
@@ -96,7 +96,7 @@ pub async fn history(
     Query(params): Query<PaginationParams>,
 ) -> impl IntoResponse {
     let game_type = get_game_type_from_query(params.game);
-    let page = params.page.unwrap_or(1);
+    let page = if params.search.is_some() { 1 } else { params.page.unwrap_or(1) };
     let per_page = 20;
 
     let (results, total) = if let Some(ref search) = params.search {
@@ -187,6 +187,7 @@ pub async fn statistics(
 
     let template = StatisticsTemplate {
         game_type: game_type.as_str().to_string(),
+        max_number: game_type.max_number(),
         summary,
         heatmap,
         top_pairs,
@@ -272,7 +273,7 @@ pub async fn check_ticket(
                 }
             };
 
-            match reader.read_from_bytes(&data) {
+            match reader.read_from_bytes_for_game(&data, game_type.max_number(), game_type.max_ticket_numbers()) {
                 Ok(ticket_data) => {
                     let ticket_numbers = ticket_data.numbers;
                     let contest_id = ticket_data.contest_id;
@@ -287,7 +288,7 @@ pub async fn check_ticket(
                                 max_ticket_numbers: game_type.max_ticket_numbers(),
                                 latest_contest: latest.map(|r| r.contest_id),
                                 check_result: None,
-                                error: Some("Nao foi possivel extrair numeros do bilhete. Por favor, verifique se a imagem esta clara e tente novamente.".to_string()),
+                                error: Some("Não foi possível extrair números do bilhete. Por favor, verifique se a imagem está clara e tente novamente.".to_string()),
                             }
                             .render(),
                         );
@@ -309,7 +310,7 @@ pub async fn check_ticket(
                                         max_ticket_numbers: game_type.max_ticket_numbers(),
                                         latest_contest: None,
                                         check_result: None,
-                                        error: Some("Nao foi possivel identificar o numero do concurso no bilhete. Por favor, use a opcao de digitar numeros manualmente.".to_string()),
+                                        error: Some("Não foi possível identificar o número do concurso no bilhete. Por favor, use a opção de digitar números manualmente.".to_string()),
                                     }
                                     .render(),
                                 );
@@ -352,9 +353,9 @@ pub async fn check_ticket(
                         }
                         Ok(None) => {
                             let error_msg = if let Some(cid) = contest_id {
-                                format!("Concurso {} nao encontrado. O resultado ainda nao esta disponivel.", cid)
+                                format!("Concurso {} não encontrado. O resultado ainda não está disponível.", cid)
                             } else {
-                                "Concurso nao encontrado.".to_string()
+                                "Concurso não encontrado.".to_string()
                             };
                             (None, Some(error_msg))
                         }
@@ -427,7 +428,7 @@ pub async fn check_ticket_manual(
         .into_iter()
         .try_fold(Vec::new(), |mut acc, num| {
             if acc.contains(&num) {
-                Err(format!("Numero duplicado: {}", num))
+                Err(format!("Número duplicado: {}", num))
             } else {
                 acc.push(num);
                 Ok(acc)
@@ -446,7 +447,7 @@ pub async fn check_ticket_manual(
                         max_ticket_numbers: max_ticket,
                         latest_contest: latest.map(|r| r.contest_id),
                         check_result: None,
-                        error: Some(format!("Por favor, digite pelo menos {} numeros", min_ticket)),
+                        error: Some(format!("Por favor, digite pelo menos {} números", min_ticket)),
                     }
                     .render(),
                 );
@@ -461,7 +462,7 @@ pub async fn check_ticket_manual(
                         max_ticket_numbers: max_ticket,
                         latest_contest: latest.map(|r| r.contest_id),
                         check_result: None,
-                        error: Some(format!("Por favor, digite no maximo {} numeros", max_ticket)),
+                        error: Some(format!("Por favor, digite no máximo {} números", max_ticket)),
                     }
                     .render(),
                 );
@@ -545,7 +546,7 @@ pub async fn check_ticket_manual(
                             latest_contest: latest.map(|r| r.contest_id),
                             check_result: None,
                             error: Some(format!(
-                                "Concurso {} ainda nao foi sorteado. Seus numeros foram salvos e serao conferidos automaticamente quando o resultado estiver disponivel.",
+                                "Concurso {} ainda não foi sorteado. Seus números foram salvos e serão conferidos automaticamente quando o resultado estiver disponível.",
                                 form.contest_id
                             )),
                         }
@@ -607,4 +608,300 @@ pub async fn get_contest(
         }
         _ => Html(ContestDetailTemplate { result: None }.render()),
     }
+}
+
+// ─── JSON API ───────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct ApiLatestResponse {
+    pub game_type: String,
+    pub is_loading: bool,
+    pub latest_result: Option<LatestResultView>,
+    pub next_draw_date: String,
+    pub days_until_draw: i64,
+}
+
+pub async fn api_latest(
+    State(state): State<Arc<AppState>>,
+    Path(game_str): Path<String>,
+) -> impl IntoResponse {
+    let game_type = GameType::from_str(&game_str).unwrap_or(GameType::Megasena);
+    let latest = state.repo.get_latest_result(game_type).await.ok().flatten();
+
+    let is_loading = if let Some(ref result) = latest {
+        use chrono::Local;
+        let one_year_ago = Local::now().date_naive() - chrono::Duration::days(365);
+        result.draw_date < one_year_ago
+    } else {
+        true
+    };
+
+    let next_draw = get_next_draw_date(game_type);
+    let days_until = days_until_draw(game_type);
+
+    Json(ApiLatestResponse {
+        game_type: game_type.as_str().to_string(),
+        is_loading,
+        latest_result: latest.map(|r| LatestResultView {
+            contest_id: r.contest_id,
+            draw_date: format_date_brazilian(r.draw_date),
+            numbers: r.get_numbers().into_iter().map(format_number).collect(),
+            prize_6_hits: r.prize_6_hits.map(format_prize).unwrap_or_default(),
+            winners_6_hits: r.winners_6_hits.unwrap_or(0),
+            accumulated: r.accumulated,
+            next_prize_estimate: r
+                .next_prize_estimate
+                .map(format_prize)
+                .unwrap_or_else(|| "A definir".to_string()),
+        }),
+        next_draw_date: format_date_brazilian(next_draw),
+        days_until_draw: days_until,
+    })
+}
+
+#[derive(Serialize)]
+pub struct ApiHistoryResponse {
+    pub game_type: String,
+    pub results: Vec<ResultView>,
+    pub current_page: i64,
+    pub total_pages: i64,
+    pub total_results: i64,
+}
+
+pub async fn api_history(
+    State(state): State<Arc<AppState>>,
+    Path(game_str): Path<String>,
+    Query(params): Query<PaginationParams>,
+) -> impl IntoResponse {
+    let game_type = GameType::from_str(&game_str).unwrap_or(GameType::Megasena);
+    let page = if params.search.is_some() { 1 } else { params.page.unwrap_or(1) };
+    let per_page = 20;
+
+    let (results, total) = if let Some(ref search) = params.search {
+        let results = state.repo.search_results(game_type, search).await.unwrap_or_default();
+        let total = results.len() as i64;
+        (results, total)
+    } else {
+        state.repo.get_results_paginated(game_type, page, per_page).await.unwrap_or_default()
+    };
+
+    let total_pages = (total as f64 / per_page as f64).ceil() as i64;
+
+    let result_views: Vec<ResultView> = results
+        .into_iter()
+        .map(|r| ResultView {
+            contest_id: r.contest_id,
+            draw_date: format_date_brazilian(r.draw_date),
+            numbers: r.get_numbers().into_iter().map(format_number).collect(),
+            prize_6_hits: r.prize_6_hits.map(format_prize).unwrap_or_default(),
+            winners_6_hits: r.winners_6_hits.unwrap_or(0),
+            accumulated: r.accumulated,
+        })
+        .collect();
+
+    Json(ApiHistoryResponse {
+        game_type: game_type.as_str().to_string(),
+        results: result_views,
+        current_page: page,
+        total_pages,
+        total_results: total,
+    })
+}
+
+#[derive(Serialize)]
+pub struct ApiStatsResponse {
+    pub game_type: String,
+    pub max_number: u8,
+    pub summary: Option<crate::db::StatisticsSummary>,
+    pub heatmap: Vec<HeatmapItem>,
+    pub top_pairs: Vec<PairItem>,
+}
+
+pub async fn api_stats(
+    State(state): State<Arc<AppState>>,
+    Path(game_str): Path<String>,
+) -> impl IntoResponse {
+    let game_type = GameType::from_str(&game_str).unwrap_or(GameType::Megasena);
+    let calculator = StatisticsCalculator::new(&state.repo, game_type);
+    let summary = calculator.get_full_summary().await.ok();
+    let raw_heatmap = calculator.get_number_heatmap().await.unwrap_or_default();
+    let raw_pairs = calculator.get_consecutive_pairs().await.unwrap_or_default();
+
+    let max_count = raw_heatmap.iter().map(|(_, c)| *c).max().unwrap_or(1);
+
+    let heatmap: Vec<HeatmapItem> = raw_heatmap
+        .into_iter()
+        .map(|(num, count)| {
+            let intensity_pct = (count as f64 / max_count as f64 * 100.0) as i64;
+            let intensity = intensity_pct as f64 / 100.0 * 0.8 + 0.2;
+            HeatmapItem {
+                number: format_number(num),
+                count,
+                intensity,
+                intensity_pct,
+            }
+        })
+        .collect();
+
+    let top_pairs: Vec<PairItem> = raw_pairs
+        .into_iter()
+        .map(|((n1, n2), count)| PairItem {
+            num1: format_number(n1),
+            num2: format_number(n2),
+            count,
+        })
+        .collect();
+
+    Json(ApiStatsResponse {
+        game_type: game_type.as_str().to_string(),
+        max_number: game_type.max_number(),
+        summary,
+        heatmap,
+        top_pairs,
+    })
+}
+
+#[derive(Deserialize)]
+pub struct ApiCheckTicketRequest {
+    pub game_type: String,
+    pub contest_id: i64,
+    pub numbers: Vec<u8>,
+}
+
+#[derive(Serialize)]
+pub struct ApiCheckTicketResponse {
+    pub contest_id: i64,
+    pub draw_date: String,
+    pub winning_numbers: Vec<NumberDisplay>,
+    pub ticket_numbers: Vec<NumberDisplay>,
+    pub match_count: usize,
+}
+
+#[derive(Serialize)]
+pub struct ApiTicketResult {
+    pub result: Option<ApiCheckTicketResponse>,
+    pub saved: bool,
+    pub message: Option<String>,
+    pub error: Option<String>,
+}
+
+pub async fn api_check_ticket(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ApiCheckTicketRequest>,
+) -> impl IntoResponse {
+    let game_type = GameType::from_str(&req.game_type).unwrap_or(GameType::Megasena);
+
+    let min_num = game_type.min_number();
+    let max_num = game_type.max_number();
+    let min_ticket = game_type.min_ticket_numbers();
+    let max_ticket = game_type.max_ticket_numbers();
+
+    let ticket_numbers: Vec<u8> = req.numbers.iter()
+        .copied()
+        .filter(|&n| n >= min_num && n <= max_num)
+        .collect();
+
+    if ticket_numbers.len() < min_ticket {
+        return Json(ApiTicketResult {
+            result: None,
+            saved: false,
+            message: None,
+            error: Some(format!("Por favor, digite pelo menos {} números", min_ticket)),
+        });
+    }
+    if ticket_numbers.len() > max_ticket {
+        return Json(ApiTicketResult {
+            result: None,
+            saved: false,
+            message: None,
+            error: Some(format!("Por favor, digite no máximo {} números", max_ticket)),
+        });
+    }
+
+    match state.repo.get_result_by_contest(game_type, req.contest_id).await {
+        Ok(Some(result)) => {
+            let winning_numbers = result.get_numbers();
+            let matched = check_ticket_numbers(&winning_numbers, &ticket_numbers);
+            let match_count = matched.len();
+
+            let winning_display: Vec<NumberDisplay> = winning_numbers.iter()
+                .map(|&num| NumberDisplay {
+                    number: format_number(num),
+                    matched: matched.contains(&num),
+                })
+                .collect();
+
+            let ticket_display: Vec<NumberDisplay> = ticket_numbers.iter()
+                .map(|&num| NumberDisplay {
+                    number: format_number(num),
+                    matched: matched.contains(&num),
+                })
+                .collect();
+
+            Json(ApiTicketResult {
+                result: Some(ApiCheckTicketResponse {
+                    contest_id: result.contest_id,
+                    draw_date: format_date_brazilian(result.draw_date),
+                    winning_numbers: winning_display,
+                    ticket_numbers: ticket_display,
+                    match_count,
+                }),
+                saved: false,
+                message: None,
+                error: None,
+            })
+        }
+        Ok(None) => {
+            let saved = state.repo.save_ticket(game_type, req.contest_id, ticket_numbers).await.is_ok();
+            Json(ApiTicketResult {
+                result: None,
+                saved,
+                message: Some(format!(
+                    "Concurso {} ainda não foi sorteado. {}",
+                    req.contest_id,
+                    if saved { "Seus números foram salvos e serão conferidos automaticamente." }
+                    else { "Não foi possível salvar seus números." }
+                )),
+                error: None,
+            })
+        }
+        Err(e) => {
+            Json(ApiTicketResult {
+                result: None,
+                saved: false,
+                message: None,
+                error: Some(format!("Erro no banco de dados: {}", e)),
+            })
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ApiGameInfo {
+    pub game_type: String,
+    pub display_name: String,
+    pub min_number: u8,
+    pub max_number: u8,
+    pub numbers_per_draw: usize,
+    pub min_ticket_numbers: usize,
+    pub max_ticket_numbers: usize,
+}
+
+pub async fn api_game_info(
+    Path(game_str): Path<String>,
+) -> impl IntoResponse {
+    let game_type = GameType::from_str(&game_str).unwrap_or(GameType::Megasena);
+    let display_name = match game_type {
+        GameType::Megasena => "Mega-Sena",
+        GameType::Lotofacil => "LotoFácil",
+    };
+    Json(ApiGameInfo {
+        game_type: game_type.as_str().to_string(),
+        display_name: display_name.to_string(),
+        min_number: game_type.min_number(),
+        max_number: game_type.max_number(),
+        numbers_per_draw: game_type.numbers_per_draw(),
+        min_ticket_numbers: game_type.min_ticket_numbers(),
+        max_ticket_numbers: game_type.max_ticket_numbers(),
+    })
 }

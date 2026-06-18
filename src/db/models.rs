@@ -87,31 +87,6 @@ impl LotteryResult {
     }
 }
 
-// Keep MegasenaResult for backward compatibility during migration
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-pub struct MegasenaResult {
-    pub contest_id: i64,
-    pub draw_date: NaiveDate,
-    pub numbers: String, // JSON array stored as string
-    pub prize_6_hits: Option<f64>,
-    pub prize_5_hits: Option<f64>,
-    pub prize_4_hits: Option<f64>,
-    pub winners_6_hits: Option<i64>,
-    pub next_draw_date: Option<NaiveDate>,
-    pub next_prize_estimate: Option<f64>,
-    pub accumulated: bool,
-}
-
-impl MegasenaResult {
-    pub fn get_numbers(&self) -> Vec<u8> {
-        serde_json::from_str(&self.numbers).unwrap_or_default()
-    }
-
-    pub fn set_numbers(&mut self, numbers: Vec<u8>) {
-        self.numbers = serde_json::to_string(&numbers).unwrap_or_else(|_| "[]".to_string());
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct NumberStatistic {
     pub number: i64,

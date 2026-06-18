@@ -12,7 +12,7 @@ fi
 # Install dependencies
 echo "[1/7] Installing system dependencies..."
 apt-get update
-apt-get install -y tesseract-ocr tesseract-ocr-por libtesseract-dev libleptonica-dev
+apt-get install -y tesseract-ocr tesseract-ocr-por libtesseract-dev libleptonica-dev libclang-dev build-essential pkg-config
 
 # Create sortudo user if it doesn't exist
 echo "[2/7] Creating sortudo user..."
@@ -36,10 +36,14 @@ else
     exit 1
 fi
 
-# Copy templates and static files
-echo "[5/7] Copying templates and static files..."
+# Copy templates, static files, and frontend
+echo "[5/7] Copying templates, static files, and frontend..."
 cp -r templates/* /opt/sortudo/templates/ 2>/dev/null || true
 cp -r static/* /opt/sortudo/static/ 2>/dev/null || true
+if [ -d "frontend/dist" ]; then
+    mkdir -p /opt/sortudo/frontend/dist
+    cp -r frontend/dist/* /opt/sortudo/frontend/dist/
+fi
 
 # Set permissions
 echo "[6/7] Setting permissions..."

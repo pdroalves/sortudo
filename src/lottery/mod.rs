@@ -1,11 +1,11 @@
+pub mod draw_schedule;
 pub mod fetcher;
-pub mod megasena;
 pub mod statistics;
 
 #[cfg(test)]
 mod tests;
 
+pub use draw_schedule::*;
 pub use fetcher::*;
-pub use megasena::*;
 pub use statistics::*;
 

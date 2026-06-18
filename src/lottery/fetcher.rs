@@ -92,10 +92,6 @@ impl CaixaApiResponse {
         })
     }
 
-    // Keep for backward compatibility
-    pub fn to_megasena_result(&self) -> Result<LotteryResult> {
-        self.to_lottery_result(GameType::Megasena)
-    }
 }
 
 fn parse_brazilian_date(date_str: &str) -> Result<NaiveDate> {

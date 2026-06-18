@@ -82,6 +82,7 @@ $RECYCLE.BIN/
 # Build artifacts
 /dist/
 /build/
+frontend/dist/
 *.o
 *.a
 *.so

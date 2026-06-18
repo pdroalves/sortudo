@@ -4,9 +4,10 @@ mod tests {
     use chrono::NaiveDate;
 
     #[test]
-    fn test_megasena_result_get_numbers() {
-        let result = MegasenaResult {
+    fn test_lottery_result_get_numbers() {
+        let result = LotteryResult {
             contest_id: 2800,
+            game_type: "megasena".to_string(),
             draw_date: NaiveDate::from_ymd_opt(2024, 12, 14).unwrap(),
             numbers: "[5, 12, 23, 34, 45, 56]".to_string(),
             prize_6_hits: Some(50_000_000.0),
@@ -23,9 +24,10 @@ mod tests {
     }
 
     #[test]
-    fn test_megasena_result_set_numbers() {
-        let mut result = MegasenaResult {
+    fn test_lottery_result_set_numbers() {
+        let mut result = LotteryResult {
             contest_id: 2800,
+            game_type: "megasena".to_string(),
             draw_date: NaiveDate::from_ymd_opt(2024, 12, 14).unwrap(),
             numbers: "[]".to_string(),
             prize_6_hits: None,
@@ -43,9 +45,10 @@ mod tests {
     }
 
     #[test]
-    fn test_megasena_result_empty_numbers() {
-        let result = MegasenaResult {
+    fn test_lottery_result_empty_numbers() {
+        let result = LotteryResult {
             contest_id: 1,
+            game_type: "megasena".to_string(),
             draw_date: NaiveDate::from_ymd_opt(1996, 3, 11).unwrap(),
             numbers: "[]".to_string(),
             prize_6_hits: None,
@@ -62,9 +65,10 @@ mod tests {
     }
 
     #[test]
-    fn test_megasena_result_invalid_json() {
-        let result = MegasenaResult {
+    fn test_lottery_result_invalid_json() {
+        let result = LotteryResult {
             contest_id: 1,
+            game_type: "megasena".to_string(),
             draw_date: NaiveDate::from_ymd_opt(1996, 3, 11).unwrap(),
             numbers: "invalid json".to_string(),
             prize_6_hits: None,
@@ -125,4 +129,3 @@ mod tests {
         assert!(result.matched_numbers.contains(&45));
     }
 }
-

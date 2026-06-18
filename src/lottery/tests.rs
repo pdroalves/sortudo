@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use super::super::megasena::*;
+    use super::super::draw_schedule::*;
+    use crate::db::GameType;
     use chrono::{Datelike, Local, NaiveDate};
 
     #[test]
@@ -82,49 +83,64 @@ mod tests {
     }
 
     #[test]
-    fn test_get_next_draw_date_is_in_future_or_today() {
-        let next_draw = get_next_draw_date();
+    fn test_get_next_draw_date_megasena_is_in_future_or_today() {
+        let next_draw = get_next_draw_date(GameType::Megasena);
         let today = Local::now().date_naive();
-
         assert!(next_draw >= today);
     }
 
     #[test]
-    fn test_get_next_draw_date_is_wed_or_sat() {
-        let next_draw = get_next_draw_date();
+    fn test_get_next_draw_date_megasena_is_wed_or_sat() {
+        let next_draw = get_next_draw_date(GameType::Megasena);
         let weekday = next_draw.weekday();
-
         assert!(
             weekday == chrono::Weekday::Wed || weekday == chrono::Weekday::Sat,
-            "Next draw should be on Wednesday or Saturday, got {:?}",
+            "Megasena next draw should be Wed or Sat, got {:?}",
+            weekday
+        );
+    }
+
+    #[test]
+    fn test_get_next_draw_date_lotofacil_is_mon_wed_fri() {
+        let next_draw = get_next_draw_date(GameType::Lotofacil);
+        let weekday = next_draw.weekday();
+        assert!(
+            weekday == chrono::Weekday::Mon || weekday == chrono::Weekday::Wed || weekday == chrono::Weekday::Fri,
+            "LotoFácil next draw should be Mon, Wed, or Fri, got {:?}",
             weekday
         );
     }
 
     #[test]
     fn test_days_until_draw_non_negative() {
-        let days = days_until_draw();
-        assert!(days >= 0, "Days until draw should be non-negative");
+        assert!(days_until_draw(GameType::Megasena) >= 0);
+        assert!(days_until_draw(GameType::Lotofacil) >= 0);
     }
 
     #[test]
-    fn test_days_until_draw_max_four() {
-        let days = days_until_draw();
-        // Maximum days until next draw is 4 (Sunday to Wednesday or Wednesday night to Saturday)
-        assert!(days <= 4, "Days until draw should be at most 4, got {}", days);
+    fn test_days_until_draw_megasena_max_four() {
+        let days = days_until_draw(GameType::Megasena);
+        assert!(days <= 4, "Megasena days until draw should be at most 4, got {}", days);
+    }
+
+    #[test]
+    fn test_days_until_draw_lotofacil_max_three() {
+        let days = days_until_draw(GameType::Lotofacil);
+        assert!(days <= 3, "LotoFácil days until draw should be at most 3, got {}", days);
     }
 }
 
 #[cfg(test)]
 mod fetcher_tests {
-    use super::super::fetcher::CaixaApiResponse;
+    use super::super::fetcher::{CaixaApiResponse, PrizeInfo};
+    use crate::db::GameType;
 
     #[test]
-    fn test_caixa_api_response_to_megasena_result() {
+    fn test_caixa_api_response_to_lottery_result() {
         let api_response = CaixaApiResponse {
             numero: 2800,
             data_apuracao: "14/12/2024".to_string(),
-            lista_dezenas_sorteadas: vec![
+            lista_dezenas: vec![
                 "05".to_string(),
                 "12".to_string(),
                 "23".to_string(),
@@ -132,16 +148,18 @@ mod fetcher_tests {
                 "45".to_string(),
                 "56".to_string(),
             ],
-            valor_premio_faixa1: Some(50_000_000.0),
-            valor_premio_faixa2: Some(50_000.0),
-            valor_premio_faixa3: Some(1_000.0),
-            numero_ganhadores_faixa1: Some(0),
+            lista_rateio_premio: vec![
+                PrizeInfo { faixa: 1, numero_de_ganhadores: 0, valor_premio: 50_000_000.0 },
+                PrizeInfo { faixa: 2, numero_de_ganhadores: 50, valor_premio: 50_000.0 },
+                PrizeInfo { faixa: 3, numero_de_ganhadores: 3000, valor_premio: 1_000.0 },
+            ],
             data_proximo_concurso: Some("18/12/2024".to_string()),
             valor_estimado_proximo_concurso: Some(60_000_000.0),
+            valor_acumulado_proximo_concurso: None,
             acumulado: true,
         };
 
-        let result = api_response.to_megasena_result().unwrap();
+        let result = api_response.to_lottery_result(GameType::Megasena).unwrap();
 
         assert_eq!(result.contest_id, 2800);
         assert_eq!(result.get_numbers(), vec![5, 12, 23, 34, 45, 56]);
@@ -154,7 +172,7 @@ mod fetcher_tests {
         let api_response = CaixaApiResponse {
             numero: 1,
             data_apuracao: "11/03/1996".to_string(),
-            lista_dezenas_sorteadas: vec![
+            lista_dezenas: vec![
                 "04".to_string(),
                 "05".to_string(),
                 "30".to_string(),
@@ -162,28 +180,27 @@ mod fetcher_tests {
                 "41".to_string(),
                 "52".to_string(),
             ],
-            valor_premio_faixa1: None,
-            valor_premio_faixa2: None,
-            valor_premio_faixa3: None,
-            numero_ganhadores_faixa1: None,
+            lista_rateio_premio: vec![],
             data_proximo_concurso: None,
             valor_estimado_proximo_concurso: None,
+            valor_acumulado_proximo_concurso: None,
             acumulado: false,
         };
 
-        let result = api_response.to_megasena_result().unwrap();
+        let result = api_response.to_lottery_result(GameType::Megasena).unwrap();
         assert_eq!(result.draw_date.to_string(), "1996-03-11");
     }
 }
 
 #[cfg(test)]
 mod statistics_tests {
-    use crate::db::MegasenaResult;
+    use crate::db::LotteryResult;
     use chrono::NaiveDate;
 
-    fn create_test_result(contest_id: i64, numbers: Vec<u8>) -> MegasenaResult {
-        MegasenaResult {
+    fn create_test_result(contest_id: i64, numbers: Vec<u8>) -> LotteryResult {
+        LotteryResult {
             contest_id,
+            game_type: "megasena".to_string(),
             draw_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             numbers: serde_json::to_string(&numbers).unwrap(),
             prize_6_hits: None,

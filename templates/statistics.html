@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Estatisticas - Mega-Sena{% endblock %}
+{% block title %}Estatísticas - {% if game_type == "megasena" %}Mega-Sena{% else %}LotoFácil{% endif %}{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
@@ -19,7 +19,7 @@
         </div>
         <div class="glass-card rounded-xl p-6 text-center">
             <span class="text-gray-400 text-sm">Números Possíveis</span>
-            <p class="text-3xl font-bold text-megasena-400 mt-2">60</p>
+            <p class="text-3xl font-bold text-megasena-400 mt-2">{{ max_number }}</p>
         </div>
         <div class="glass-card rounded-xl p-6 text-center">
             <span class="text-gray-400 text-sm">Razão Par/Ímpar</span>
@@ -37,7 +37,7 @@
                 <span class="text-gray-500 mx-1">/</span>
                 <span class="text-golden-400">{{ format!("{:.1}", summary.high_low_ratio.1) }}%</span>
             </p>
-            <p class="text-xs text-gray-500 mt-1">31-60 / 1-30</p>
+            <p class="text-xs text-gray-500 mt-1">{% if game_type == "megasena" %}31-60 / 1-30{% else %}14-25 / 1-13{% endif %}</p>
         </div>
     </div>
 

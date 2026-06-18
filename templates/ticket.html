@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Conferir Bilhete - Mega-Sena{% endblock %}
+{% block title %}Conferir Bilhete - {% if game_type == "megasena" %}Mega-Sena{% else %}LotoFácil{% endif %}{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
@@ -270,6 +270,9 @@
     const manualForm = document.getElementById('manual-form');
     const modeOcr = document.getElementById('mode-ocr');
     const modeManual = document.getElementById('mode-manual');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const fileName = document.getElementById('file-name');
     let currentMode = 'manual';
 
     modeOcr.addEventListener('click', () => {
@@ -302,24 +305,29 @@
     });
 
     // Initialize on page load - set manual mode as default
-    if (ocrForm && manualForm && modeOcr && modeManual) {
-        ocrForm.classList.add('hidden');
-        manualForm.classList.remove('hidden');
-        modeManual.classList.remove('bg-slate-700', 'text-gray-300');
-        modeManual.classList.add('bg-megasena-600', 'text-white');
-        modeOcr.classList.remove('bg-megasena-600', 'text-white');
-        modeOcr.classList.add('bg-slate-700', 'text-gray-300');
-        if (fileInput) {
-            fileInput.required = false;
+    function initializePage() {
+        if (ocrForm && manualForm && modeOcr && modeManual) {
+            ocrForm.classList.add('hidden');
+            manualForm.classList.remove('hidden');
+            modeManual.classList.remove('bg-slate-700', 'text-gray-300');
+            modeManual.classList.add('bg-megasena-600', 'text-white');
+            modeOcr.classList.remove('bg-megasena-600', 'text-white');
+            modeOcr.classList.add('bg-slate-700', 'text-gray-300');
+            if (fileInput) {
+                fileInput.required = false;
+            }
+            initializeNumberGrid();
         }
-        initializeNumberGrid();
+    }
+
+    // Run initialization when DOM is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializePage);
+    } else {
+        initializePage();
     }
 
     // OCR file upload
-    const dropzone = document.getElementById('dropzone');
-    const fileInput = document.getElementById('file-input');
-    const fileName = document.getElementById('file-name');
-
     if (dropzone) {
         dropzone.addEventListener('click', () => fileInput.click());
 
@@ -366,7 +374,16 @@
 
     function initializeNumberGrid() {
         const grid = document.getElementById('number-grid');
-        if (!grid) return;
+        if (!grid) {
+            console.error('Number grid element not found');
+            return;
+        }
+
+        // Validate min and max numbers
+        if (typeof minNumber !== 'number' || typeof maxNumber !== 'number') {
+            console.error('Invalid minNumber or maxNumber:', minNumber, maxNumber);
+            return;
+        }
 
         grid.innerHTML = '';
         

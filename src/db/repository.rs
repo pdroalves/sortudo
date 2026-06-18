@@ -376,17 +376,18 @@ impl Repository {
     }
 
     pub async fn search_results(&self, game_type: GameType, query: &str) -> Result<Vec<LotteryResult>> {
+        let escaped = query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
         let results = sqlx::query_as::<_, LotteryResult>(
             r#"
-            SELECT * FROM lottery_results 
-            WHERE game_type = ? AND (contest_id LIKE ? OR numbers LIKE ?)
+            SELECT * FROM lottery_results
+            WHERE game_type = ? AND (CAST(contest_id AS TEXT) LIKE ? ESCAPE '\' OR numbers LIKE ? ESCAPE '\')
             ORDER BY contest_id DESC
             LIMIT 50
             "#,
         )
         .bind(game_type.as_str())
-        .bind(format!("%{}%", query))
-        .bind(format!("%{}%", query))
+        .bind(format!("%{}%", escaped))
+        .bind(format!("%{}%", escaped))
         .fetch_all(&self.pool)
         .await?;
 

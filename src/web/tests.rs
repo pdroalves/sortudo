@@ -8,7 +8,7 @@ mod tests {
         let view = LatestResultView {
             contest_id: 2800,
             draw_date: "14/12/2024".to_string(),
-            numbers: vec![5, 12, 23, 34, 45, 56],
+            numbers: vec!["05".to_string(), "12".to_string(), "23".to_string(), "34".to_string(), "45".to_string(), "56".to_string()],
             prize_6_hits: "R$ 50.00 milhões".to_string(),
             winners_6_hits: 0,
             accumulated: true,
@@ -25,7 +25,7 @@ mod tests {
         let view = ResultView {
             contest_id: 2799,
             draw_date: "11/12/2024".to_string(),
-            numbers: vec![1, 10, 20, 30, 40, 50],
+            numbers: vec!["01".to_string(), "10".to_string(), "20".to_string(), "30".to_string(), "40".to_string(), "50".to_string()],
             prize_6_hits: "R$ 45.00 milhões".to_string(),
             winners_6_hits: 1,
             accumulated: false,
@@ -41,14 +41,27 @@ mod tests {
         let view = TicketCheckView {
             contest_id: 2800,
             draw_date: "14/12/2024".to_string(),
-            winning_numbers: vec![5, 12, 23, 34, 45, 56],
-            ticket_numbers: vec![5, 12, 23, 34, 45, 56],
-            matched_numbers: vec![5, 12, 23, 34, 45, 56],
+            winning_numbers_display: vec![
+                NumberDisplay { number: "05".to_string(), matched: true },
+                NumberDisplay { number: "12".to_string(), matched: true },
+                NumberDisplay { number: "23".to_string(), matched: true },
+                NumberDisplay { number: "34".to_string(), matched: true },
+                NumberDisplay { number: "45".to_string(), matched: true },
+                NumberDisplay { number: "56".to_string(), matched: true },
+            ],
+            ticket_numbers_display: vec![
+                NumberDisplay { number: "05".to_string(), matched: true },
+                NumberDisplay { number: "12".to_string(), matched: true },
+                NumberDisplay { number: "23".to_string(), matched: true },
+                NumberDisplay { number: "34".to_string(), matched: true },
+                NumberDisplay { number: "45".to_string(), matched: true },
+                NumberDisplay { number: "56".to_string(), matched: true },
+            ],
             match_count: 6,
         };
 
         assert_eq!(view.match_count, 6);
-        assert_eq!(view.matched_numbers.len(), 6);
+        assert_eq!(view.winning_numbers_display.len(), 6);
     }
 
     #[test]
@@ -56,16 +69,28 @@ mod tests {
         let view = TicketCheckView {
             contest_id: 2800,
             draw_date: "14/12/2024".to_string(),
-            winning_numbers: vec![5, 12, 23, 34, 45, 56],
-            ticket_numbers: vec![5, 10, 23, 30, 45, 60],
-            matched_numbers: vec![5, 23, 45],
+            winning_numbers_display: vec![
+                NumberDisplay { number: "05".to_string(), matched: true },
+                NumberDisplay { number: "12".to_string(), matched: false },
+                NumberDisplay { number: "23".to_string(), matched: true },
+                NumberDisplay { number: "34".to_string(), matched: false },
+                NumberDisplay { number: "45".to_string(), matched: true },
+                NumberDisplay { number: "56".to_string(), matched: false },
+            ],
+            ticket_numbers_display: vec![
+                NumberDisplay { number: "05".to_string(), matched: true },
+                NumberDisplay { number: "10".to_string(), matched: false },
+                NumberDisplay { number: "23".to_string(), matched: true },
+                NumberDisplay { number: "30".to_string(), matched: false },
+                NumberDisplay { number: "45".to_string(), matched: true },
+                NumberDisplay { number: "60".to_string(), matched: false },
+            ],
             match_count: 3,
         };
 
         assert_eq!(view.match_count, 3);
-        assert!(view.matched_numbers.contains(&5));
-        assert!(view.matched_numbers.contains(&23));
-        assert!(view.matched_numbers.contains(&45));
+        assert_eq!(view.winning_numbers_display.iter().filter(|n| n.matched).count(), 3);
+        assert_eq!(view.ticket_numbers_display.iter().filter(|n| n.matched).count(), 3);
     }
 
     #[test]
@@ -73,23 +98,38 @@ mod tests {
         let view = TicketCheckView {
             contest_id: 2800,
             draw_date: "14/12/2024".to_string(),
-            winning_numbers: vec![5, 12, 23, 34, 45, 56],
-            ticket_numbers: vec![1, 2, 3, 4, 6, 7],
-            matched_numbers: vec![],
+            winning_numbers_display: vec![
+                NumberDisplay { number: "05".to_string(), matched: false },
+                NumberDisplay { number: "12".to_string(), matched: false },
+                NumberDisplay { number: "23".to_string(), matched: false },
+                NumberDisplay { number: "34".to_string(), matched: false },
+                NumberDisplay { number: "45".to_string(), matched: false },
+                NumberDisplay { number: "56".to_string(), matched: false },
+            ],
+            ticket_numbers_display: vec![
+                NumberDisplay { number: "01".to_string(), matched: false },
+                NumberDisplay { number: "02".to_string(), matched: false },
+                NumberDisplay { number: "03".to_string(), matched: false },
+                NumberDisplay { number: "04".to_string(), matched: false },
+                NumberDisplay { number: "06".to_string(), matched: false },
+                NumberDisplay { number: "07".to_string(), matched: false },
+            ],
             match_count: 0,
         };
 
         assert_eq!(view.match_count, 0);
-        assert!(view.matched_numbers.is_empty());
+        assert!(view.winning_numbers_display.iter().all(|n| !n.matched));
     }
 
     #[test]
     fn test_index_template_render() {
         let template = IndexTemplate {
+            game_type: "megasena".to_string(),
+            is_loading: false,
             latest_result: Some(LatestResultView {
                 contest_id: 2800,
                 draw_date: "14/12/2024".to_string(),
-                numbers: vec![5, 12, 23, 34, 45, 56],
+                numbers: vec!["05".to_string(), "12".to_string(), "23".to_string(), "34".to_string(), "45".to_string(), "56".to_string()],
                 prize_6_hits: "R$ 50.00 milhões".to_string(),
                 winners_6_hits: 0,
                 accumulated: true,
@@ -107,13 +147,15 @@ mod tests {
     #[test]
     fn test_index_template_render_no_data() {
         let template = IndexTemplate {
+            game_type: "megasena".to_string(),
+            is_loading: true,
             latest_result: None,
             next_draw_date: "18/12/2024".to_string(),
             days_until_draw: 4,
         };
 
         let html = template.render();
-        assert!(html.contains("Carregando dados"));
+        assert!(html.contains("Sincronizando"));
     }
 
     #[test]
@@ -122,7 +164,7 @@ mod tests {
             ResultView {
                 contest_id: 2800,
                 draw_date: "14/12/2024".to_string(),
-                numbers: vec![5, 12, 23, 34, 45, 56],
+                numbers: vec!["05".to_string(), "12".to_string(), "23".to_string(), "34".to_string(), "45".to_string(), "56".to_string()],
                 prize_6_hits: "R$ 50.00 milhões".to_string(),
                 winners_6_hits: 0,
                 accumulated: true,
@@ -130,7 +172,7 @@ mod tests {
             ResultView {
                 contest_id: 2799,
                 draw_date: "11/12/2024".to_string(),
-                numbers: vec![1, 10, 20, 30, 40, 50],
+                numbers: vec!["01".to_string(), "10".to_string(), "20".to_string(), "30".to_string(), "40".to_string(), "50".to_string()],
                 prize_6_hits: "R$ 45.00 milhões".to_string(),
                 winners_6_hits: 1,
                 accumulated: false,
@@ -138,6 +180,7 @@ mod tests {
         ];
 
         let template = HistoryTemplate {
+            game_type: "megasena".to_string(),
             results,
             current_page: 1,
             total_pages: 100,
@@ -153,6 +196,7 @@ mod tests {
     #[test]
     fn test_history_template_empty() {
         let template = HistoryTemplate {
+            game_type: "megasena".to_string(),
             results: vec![],
             current_page: 1,
             total_pages: 0,
@@ -186,9 +230,18 @@ mod tests {
         };
 
         let template = StatisticsTemplate {
+            game_type: "megasena".to_string(),
+            max_number: 60,
             summary: Some(summary),
-            heatmap: vec![(1, 100), (2, 150), (3, 120)],
-            top_pairs: vec![((10, 23), 50), ((5, 12), 48)],
+            heatmap: vec![
+                HeatmapItem { number: "01".to_string(), count: 100, intensity: 0.6, intensity_pct: 50 },
+                HeatmapItem { number: "02".to_string(), count: 150, intensity: 1.0, intensity_pct: 100 },
+                HeatmapItem { number: "03".to_string(), count: 120, intensity: 0.76, intensity_pct: 70 },
+            ],
+            top_pairs: vec![
+                PairItem { num1: "10".to_string(), num2: "23".to_string(), count: 50 },
+                PairItem { num1: "05".to_string(), num2: "12".to_string(), count: 48 },
+            ],
         };
 
         let html = template.render();
@@ -199,6 +252,11 @@ mod tests {
     #[test]
     fn test_ticket_template_render() {
         let template = TicketTemplate {
+            game_type: "megasena".to_string(),
+            min_number: 1,
+            max_number: 60,
+            min_ticket_numbers: 6,
+            max_ticket_numbers: 15,
             latest_contest: Some(2800),
             check_result: None,
             error: None,
@@ -212,6 +270,11 @@ mod tests {
     #[test]
     fn test_ticket_template_with_error() {
         let template = TicketTemplate {
+            game_type: "megasena".to_string(),
+            min_number: 1,
+            max_number: 60,
+            min_ticket_numbers: 6,
+            max_ticket_numbers: 15,
             latest_contest: Some(2800),
             check_result: None,
             error: Some("Failed to read ticket".to_string()),
@@ -219,19 +282,36 @@ mod tests {
 
         let html = template.render();
         assert!(html.contains("Failed to read ticket"));
-        assert!(html.contains("Erro ao processar"));
     }
 
     #[test]
     fn test_ticket_template_with_result() {
         let template = TicketTemplate {
+            game_type: "megasena".to_string(),
+            min_number: 1,
+            max_number: 60,
+            min_ticket_numbers: 6,
+            max_ticket_numbers: 15,
             latest_contest: Some(2800),
             check_result: Some(TicketCheckView {
                 contest_id: 2800,
                 draw_date: "14/12/2024".to_string(),
-                winning_numbers: vec![5, 12, 23, 34, 45, 56],
-                ticket_numbers: vec![5, 10, 23, 30, 45, 60],
-                matched_numbers: vec![5, 23, 45],
+                winning_numbers_display: vec![
+                    NumberDisplay { number: "05".to_string(), matched: true },
+                    NumberDisplay { number: "12".to_string(), matched: false },
+                    NumberDisplay { number: "23".to_string(), matched: true },
+                    NumberDisplay { number: "34".to_string(), matched: false },
+                    NumberDisplay { number: "45".to_string(), matched: true },
+                    NumberDisplay { number: "56".to_string(), matched: false },
+                ],
+                ticket_numbers_display: vec![
+                    NumberDisplay { number: "05".to_string(), matched: true },
+                    NumberDisplay { number: "10".to_string(), matched: false },
+                    NumberDisplay { number: "23".to_string(), matched: true },
+                    NumberDisplay { number: "30".to_string(), matched: false },
+                    NumberDisplay { number: "45".to_string(), matched: true },
+                    NumberDisplay { number: "60".to_string(), matched: false },
+                ],
                 match_count: 3,
             }),
             error: None,
@@ -241,4 +321,3 @@ mod tests {
         assert!(html.contains("3 acertos"));
     }
 }
-

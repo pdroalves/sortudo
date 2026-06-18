@@ -106,6 +106,7 @@ impl HistoryTemplate {
 #[template(path = "statistics.html")]
 pub struct StatisticsTemplate {
     pub game_type: String,
+    pub max_number: u8,
     pub summary: Option<StatisticsSummary>,
     pub heatmap: Vec<HeatmapItem>,
     pub top_pairs: Vec<PairItem>,

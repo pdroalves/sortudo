@@ -28,13 +28,68 @@ if ! command -v cargo &> /dev/null; then
     exit 1
 fi
 
-# Compile the app
-cargo build --release
-if [ $? -ne 0 ]; then
-    echo -e "${RED}Build failed!${NC}"
+# Check for required system libraries
+MISSING_DEPS=()
+for dep in libleptonica-dev libtesseract-dev tesseract-ocr tesseract-ocr-por libclang-dev build-essential pkg-config; do
+    if ! dpkg -s "$dep" &> /dev/null; then
+        MISSING_DEPS+=("$dep")
+    fi
+done
+
+if [ ${#MISSING_DEPS[@]} -ne 0 ]; then
+    echo -e "${RED}Missing system dependencies: ${MISSING_DEPS[*]}${NC}"
+    echo ""
+    echo -e "You can install them manually:"
+    echo -e "  ${YELLOW}sudo apt-get install -y ${MISSING_DEPS[*]}${NC}"
+    echo ""
+    echo -e "Or run the full installer which handles all dependencies:"
+    echo -e "  ${YELLOW}sudo ./install.sh${NC}"
     exit 1
 fi
-echo -e "${GREEN}Build completed successfully!${NC}"
+
+# Compile the app
+echo -e "${BLUE}Compiling backend (this may take a few minutes on first build)...${NC}"
+BUILD_LOG=$(mktemp)
+if cargo build --release 2>&1 | tee "$BUILD_LOG"; then
+    echo -e "${GREEN}Backend build completed successfully!${NC}"
+else
+    echo ""
+    echo -e "${RED}Build failed!${NC}"
+    if grep -qi "file not found\|could not find\|cannot find\|pkg-config\|library not found\|not found" "$BUILD_LOG"; then
+        echo -e "${YELLOW}It looks like a system library might be missing.${NC}"
+        echo -e "Try running the installer to set up all dependencies:"
+        echo -e "  ${YELLOW}sudo ./install.sh${NC}"
+        echo ""
+        echo -e "Or install them manually:"
+        echo -e "  ${YELLOW}sudo apt-get install -y tesseract-ocr tesseract-ocr-por libtesseract-dev libleptonica-dev libclang-dev build-essential pkg-config${NC}"
+    fi
+    rm -f "$BUILD_LOG"
+    exit 1
+fi
+rm -f "$BUILD_LOG"
+
+# Build frontend if Node.js is available
+if command -v npm &> /dev/null || [ -s "$HOME/.nvm/nvm.sh" ]; then
+    # Load nvm if needed
+    if ! command -v npm &> /dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then
+        export NVM_DIR="$HOME/.nvm"
+        . "$NVM_DIR/nvm.sh"
+    fi
+
+    if [ -f "frontend/package.json" ]; then
+        echo -e "${BLUE}Building frontend...${NC}"
+        if [ ! -d "frontend/node_modules" ]; then
+            npm install --prefix frontend 2>&1 | tail -1
+        fi
+        if npm run build --prefix frontend 2>&1 | tail -3; then
+            echo -e "${GREEN}Frontend build completed!${NC}"
+        else
+            echo -e "${YELLOW}Frontend build failed, falling back to legacy templates${NC}"
+        fi
+    fi
+else
+    echo -e "${YELLOW}Node.js not found, using legacy templates. Install Node.js for the modern UI.${NC}"
+fi
 
 # Check if app is already running
 if pgrep -f "target/release/sortudo" > /dev/null; then
