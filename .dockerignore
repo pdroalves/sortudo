@@ -1,0 +1,7 @@
+target
+frontend/node_modules
+.git
+src-tauri/target
+snap
+*.tar
+**/*.log

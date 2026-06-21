@@ -1,0 +1,14 @@
+services:
+  sortudo:
+    image: ghcr.io/pdroalves/sortudo:latest
+    container_name: sortudo
+    restart: unless-stopped
+    ports:
+      - "8095:3000"
+    environment:
+      SERVER_HOST: "0.0.0.0"
+      SERVER_PORT: "3000"
+      DATABASE_URL: "sqlite:/data/lottery.db?mode=rwc"
+      RUST_LOG: "info"
+    volumes:
+      - /volume1/docker/sortudo/data:/data
